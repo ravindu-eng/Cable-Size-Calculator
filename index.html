@@ -206,6 +206,8 @@ const DATA = {
   }
 };
 const BREAKERS = [6,10,16,20,25,32,40,63,100,125,160,200,250,400,630];
+/* Standard cable for each breaker (mm²): never go below it, only bigger for voltage drop */
+const STANDARD = { 20: 2.5, 25: 4, 32: 6, 40: 10, 63: 16, 100: 35, 125: 35, 160: 50, 200: 70, 250: 95, 400: 185 };
 const VOLTS = { 1: 230, 3: 400 };
 const MAX_RUNS = 4, PARALLEL_FROM = 50;
 
@@ -221,7 +223,9 @@ function vdOf(row, I, L, runs, phase) {
   return { volts, pct: volts / VOLTS[phase] * 100 };
 }
 function calculate({ cond, type, phase, current: I, length: L, limit }) {
-  const rows = sizesFor(cond, type, phase);
+  const all = sizesFor(cond, type, phase);
+  const standard = STANDARD[I] || 0;
+  const rows = all.filter(r => r.size >= standard);
   const check = (row, runs) => {
     const vd = vdOf(row, I, L, runs, phase);
     return { ...row, runs, vd, ampsOk: row.amps * runs >= I, vdOk: vd.pct <= limit + 1e-9 };
@@ -237,7 +241,7 @@ function calculate({ cond, type, phase, current: I, length: L, limit }) {
   };
   const byCurrent = first(c => c.ampsOk);
   const best = first(c => c.ampsOk && c.vdOk);
-  return { rows, byCurrent, best, table: rows.map(r => check(r, best ? best.runs : 1)) };
+  return { rows: rows.length ? rows : all, standard, byCurrent, best, table: all.map(r => check(r, best ? best.runs : 1)) };
 }
 
 /* ---------- Page ---------- */
@@ -288,11 +292,16 @@ function update() {
   } else {
     const maxLen = limit / 100 * VOLTS[phase] * 1000 * b.runs / (b.mv * I);
     const notes = [];
-    if (r.byCurrent && (r.byCurrent.size !== b.size || r.byCurrent.runs !== b.runs))
-      notes.push(`Current alone needs <b>${cableName(r.byCurrent, cond, type, phase)}</b>, but its voltage drop is
-        ${fmt(r.byCurrent.vd.pct, 2)} % (over ${limit} %), so the size is increased for voltage drop.`);
+    const c = r.byCurrent;
+    if (r.standard) {
+      notes.push(`Standard cable for a ${num(I)} A breaker: <b>${num(r.standard)} mm²</b>.`);
+      if (c && (c.size > r.standard || c.runs > 1))
+        notes.push(`${num(r.standard)} mm² is not available or does not carry ${num(I)} A in this cable type, so ${c.runs > 1 ? c.runs + ' × ' : ''}${num(c.size)} mm² is the starting size.`);
+    }
+    if (c && (c.size !== b.size || c.runs !== b.runs))
+      notes.push(`${c.runs > 1 ? c.runs + ' × ' : ''}${num(c.size)} mm² gives ${fmt(c.vd.pct, 2)} % voltage drop (over ${limit} %), so the size is increased for voltage drop.`);
     else
-      notes.push('The size is set by the current-carrying capacity; the voltage drop is within the limit.');
+      notes.push(r.standard ? 'Voltage drop is within the limit.' : 'The size is set by the current-carrying capacity; the voltage drop is within the limit.');
     if (b.runs > 1)
       notes.push(`Parallel runs: ${b.runs} equal cables share ${I} A (${fmt(I / b.runs, 1)} A each). Apply a grouping factor for cables run together.`);
     res.className = 'result ok';
@@ -313,7 +322,7 @@ function update() {
     + (runs > 1 ? `, ${runs} runs` : '');
   let html = `<thead><tr><th>Size</th><th>Insulation</th><th>Capacity</th><th>mV/A/m</th><th>VD at ${num(L)} m</th><th>VD %</th></tr></thead><tbody>`;
   for (const t of r.table) {
-    const skip = runs > 1 && t.size < PARALLEL_FROM;
+    const skip = (runs > 1 && t.size < PARALLEL_FROM) || t.size < r.standard;
     const cls = b && t.size === b.size ? 'pick' : (skip ? 'dim' : '');
     html += `<tr class="${cls}"><td>${num(t.size)} mm²</td><td>${t.ins}</td>
       <td class="${t.ampsOk ? 'y' : 'x'}">${num(t.amps * runs)} A</td><td>${num(t.mv)}</td>
