@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cable Size Calculator</title>
+<meta name="description" content="LV cable size calculator – current-carrying capacity and voltage drop.">
+<style>
+  :root {
+    --blue: #0794CE; --blue-dark: #05709c; --ink: #1d2733; --muted: #5d6b7a;
+    --line: #dfe5eb; --bg: #f4f7fa; --card: #ffffff;
+    --ok: #1e8e4e; --ok-bg: #e7f6ed; --bad: #c0392b; --bad-bg: #fdecea; --warn: #b7791f; --warn-bg: #fff6e0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+         color: var(--ink); background: var(--bg); line-height: 1.45; }
+  header { background: linear-gradient(120deg, var(--blue-dark), var(--blue)); color: #fff; padding: 22px 20px 26px; }
+  header h1 { margin: 0; font-size: 1.6rem; font-weight: 600; letter-spacing: .2px; }
+  header p { margin: 4px 0 0; opacity: .9; font-size: .95rem; }
+  main { max-width: 1080px; margin: -14px auto 40px; padding: 0 14px; display: grid;
+         grid-template-columns: 380px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px;
+          box-shadow: 0 1px 3px rgba(20,40,60,.05); }
+  .card h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 600; color: var(--blue-dark); text-transform: uppercase; letter-spacing: .6px; }
+  label.f { display: block; font-size: .82rem; color: var(--muted); margin: 12px 0 5px; font-weight: 600; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { flex: 1 1 auto; text-align: center; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px;
+               cursor: pointer; font-size: .9rem; background: #fff; user-select: none; }
+  .seg input:checked + label { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .seg input:focus-visible + label { outline: 2px solid var(--blue-dark); outline-offset: 2px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  input[type=number] { width: 100%; padding: 8px 10px; font-size: 1rem; border: 1px solid var(--line); border-radius: 7px; }
+  input[type=number]:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(7,148,206,.15); }
+  .unit { color: var(--muted); font-size: .9rem; min-width: 26px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .chips button { border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 3px 9px;
+                  font-size: .8rem; cursor: pointer; color: var(--ink); }
+  .chips button:hover { border-color: var(--blue); color: var(--blue); }
+  .hint { font-size: .78rem; color: var(--muted); margin-top: 5px; }
+  details.load { margin-top: 8px; font-size: .85rem; }
+  details.load summary { cursor: pointer; color: var(--blue-dark); }
+  details.load .row { margin-top: 7px; }
+
+  .result { border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; border: 1px solid var(--line); background: #fff; }
+  .result.ok { border-color: #bfe5cd; background: var(--ok-bg); }
+  .result.bad { border-color: #f3c2bc; background: var(--bad-bg); }
+  .result .lbl { font-size: .8rem; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 600; }
+  .result .big { font-size: 2.1rem; font-weight: 700; margin: 2px 0 2px; color: var(--ink); }
+  .result .desc { font-size: 1rem; font-weight: 600; color: var(--blue-dark); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+  .stat { background: rgba(255,255,255,.75); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+  .stat .k { font-size: .75rem; color: var(--muted); }
+  .stat .v { font-size: 1.15rem; font-weight: 600; }
+  .stat .v small { font-size: .8rem; font-weight: 500; color: var(--muted); }
+  .good { color: var(--ok); } .fail { color: var(--bad); }
+  .note { margin-top: 12px; font-size: .88rem; }
+  .note div { margin-top: 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: .75rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; background: #f8fafc; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  tr.pick td { background: #e3f3fb; font-weight: 600; }
+  tr.pick td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
+  td.x { color: var(--bad); } td.y { color: var(--ok); }
+  tr.dim td { color: #9aa6b2; }
+  tr.dim td.x { color: #d98b82; }
+  .tablewrap { overflow-x: auto; }
+  .tag { display: inline-block; font-size: .7rem; padding: 1px 6px; border-radius: 9px; background: #eef2f6; color: var(--muted); margin-left: 4px; font-weight: 600; }
+  footer { max-width: 1080px; margin: 0 auto 30px; padding: 0 16px; font-size: .78rem; color: var(--muted); }
+  footer p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cable Size Calculator</h1>
+  <p>Recommended LV cable size by current-carrying capacity and voltage drop</p>
+</header>
+
+<main>
+  <section class="card" aria-label="Inputs">
+    <h2>Circuit</h2>
+
+    <label class="f">Conductor</label>
+    <div class="seg" id="cond">
+      <input type="radio" name="cond" id="c-cu" value="cu" checked><label for="c-cu">Copper</label>
+      <input type="radio" name="cond" id="c-al" value="al"><label for="c-al">Aluminium</label>
+    </div>
+
+    <label class="f">Cores</label>
+    <div class="seg" id="cores">
+      <input type="radio" name="cores" id="k-m" value="m" checked><label for="k-m">Multicore</label>
+      <input type="radio" name="cores" id="k-s" value="s"><label for="k-s">Single core</label>
+    </div>
+
+    <label class="f">Armour</label>
+    <div class="seg" id="armour">
+      <input type="radio" name="armour" id="a-u" value="u" checked><label for="a-u">Non-armoured</label>
+      <input type="radio" name="armour" id="a-a" value="a"><label for="a-a">Armoured</label>
+    </div>
+    <div class="hint" id="methodHint"></div>
+
+    <label class="f">Supply</label>
+    <div class="seg" id="phase">
+      <input type="radio" name="phase" id="p-1" value="1"><label for="p-1">Single phase 230 V</label>
+      <input type="radio" name="phase" id="p-3" value="3" checked><label for="p-3">Three phase 400 V</label>
+    </div>
+
+    <label class="f" for="current">Design current</label>
+    <div class="row"><input type="number" id="current" min="0" step="any" value="63"><span class="unit">A</span></div>
+    <div class="chips" id="breakers"></div>
+    <details class="load">
+      <summary>Work out the current from a load (kW)</summary>
+      <div class="row"><input type="number" id="kw" min="0" step="any" placeholder="Load"><span class="unit">kW</span>
+        <input type="number" id="pf" min="0.1" max="1" step="0.01" value="0.8" title="Power factor"><span class="unit">PF</span></div>
+      <div class="hint" id="kwHint">I = P / (V × PF), three phase: I = P / (√3 × 400 × PF)</div>
+    </details>
+
+    <label class="f" for="length">Cable length (one way)</label>
+    <div class="row"><input type="number" id="length" min="0" step="any" value="50"><span class="unit">m</span></div>
+
+    <label class="f">Voltage drop limit</label>
+    <div class="seg" id="limit">
+      <input type="radio" name="limit" id="l-3" value="3"><label for="l-3">3 %</label>
+      <input type="radio" name="limit" id="l-4" value="4"><label for="l-4">4 %</label>
+      <input type="radio" name="limit" id="l-5" value="5" checked><label for="l-5">5 %</label>
+    </div>
+    <div class="hint">3 % lighting, 5 % other uses (from the origin of the installation).</div>
+  </section>
+
+  <section aria-live="polite">
+    <div id="result" class="result"></div>
+    <div class="card">
+      <h2 id="tableTitle">Sizes</h2>
+      <div class="tablewrap"><table id="sizes"></table></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Current-carrying capacities for ambient 30 °C (ground 20 °C for cables in the ground). No grouping, temperature or
+     thermal insulation correction factors are applied – derate the capacity for those before relying on the result.</p>
+  <p>Voltage drop = mV/A/m × I × L ÷ 1000 (÷ parallel runs), as a share of 230 V (single phase) or 400 V (three phase).
+     Parallel runs are only suggested from 50 mm² up and must be equal in length, size and route.</p>
+</footer>
+
+<script>
+/* ---------- Data: only the cable sizes in use ----------
+   Row = [size mm², insulation, A 1-phase, A 3-phase, mV/A/m 1-phase, mV/A/m 3-phase]  (null = not available) */
+const DATA = {
+  cu: {
+    mu: { method: 'Method E – on a perforated tray or in free air', rows: [
+      [1,'PVC',17,14.5,44,38],[1.5,'PVC',22,18.5,29,25],[2.5,'PVC',30,25,18,15],[4,'PVC',40,34,11,9.5],
+      [6,'PVC',51,43,7.3,6.4],[10,'PVC',70,60,4.4,3.8],[16,'PVC',94,80,2.8,2.4],
+      [25,'XLPE',149,127,1.75,1.5],[35,'XLPE',185,158,1.35,1.15],[50,'XLPE',225,192,1,0.87],[70,'XLPE',289,246,0.69,0.6],
+      [95,'XLPE',352,298,0.52,0.45],[120,'XLPE',410,346,0.42,0.37],[150,'XLPE',473,399,0.35,0.3],[185,'XLPE',542,456,0.29,0.26],
+      [240,'XLPE',641,538,0.24,0.21],[300,'XLPE',741,621,0.21,0.185],[400,'XLPE',865,741,0.19,0.165]] },
+    ma: { method: 'Method D – in the ground (direct or in a duct)', rows: [
+      [1.5,'PVC',22,18,29,25],[2.5,'PVC',29,24,18,15],[4,'PVC',37,30,11,9.5],[6,'PVC',46,38,7.3,6.4],
+      [10,'PVC',60,50,4.4,3.8],[16,'PVC',78,64,2.8,2.4],
+      [25,'XLPE',116,96,1.75,1.5],[35,'XLPE',139,115,1.35,1.15],[50,'XLPE',164,135,1,0.87],[70,'XLPE',203,167,0.69,0.6],
+      [95,'XLPE',239,197,0.52,0.45],[120,'XLPE',271,223,0.42,0.37],[150,'XLPE',306,251,0.35,0.3],[185,'XLPE',343,281,0.29,0.26],
+      [240,'XLPE',395,324,0.24,0.21],[300,'XLPE',446,365,0.21,0.185]] },
+    su: { method: 'Up to 16 mm²: Method B – in conduit or trunking on a wall. From 25 mm²: Method F – on a tray, cables touching', rows: [
+      [1,'PVC',13.5,12,44,38],[1.5,'PVC',17.5,15.5,29,25],[2.5,'PVC',24,21,18,15],[4,'PVC',32,28,11,9.5],
+      [6,'PVC',41,36,7.3,6.4],[10,'PVC',57,50,4.4,3.8],[16,'PVC',76,68,2.8,2.4],
+      [25,'XLPE',161,141,1.75,1.55],[35,'XLPE',200,176,1.35,1.2],[50,'XLPE',242,216,1,0.89],[70,'XLPE',310,279,0.73,0.65],
+      [95,'XLPE',377,342,0.56,0.49],[120,'XLPE',437,400,0.47,0.42],[150,'XLPE',504,464,0.41,0.37],[185,'XLPE',575,533,0.36,0.33],
+      [240,'XLPE',679,634,0.31,0.29],[300,'XLPE',783,736,0.29,0.27],[400,'XLPE',940,868,0.27,0.26],[500,'XLPE',1083,998,0.26,0.25],
+      [630,'XLPE',1254,1151,0.25,0.24],[800,'XLPE',1358,1275,0.25,0.24],[1000,'XLPE',1520,1436,0.24,0.24]] },
+    sa: { method: 'Method F – on a tray, cables touching (three phase in trefoil)', rows: [
+      [50,'XLPE',253,222,1,0.89],[70,'XLPE',322,285,0.73,0.65],[95,'XLPE',389,346,0.56,0.49],[120,'XLPE',449,402,0.47,0.42],
+      [150,'XLPE',516,463,0.41,0.37],[185,'XLPE',587,529,0.36,0.33],[240,'XLPE',689,625,0.31,0.29],[300,'XLPE',792,720,0.29,0.27],
+      [400,'XLPE',899,815,0.27,0.26],[500,'XLPE',1016,918,0.26,0.25],[630,'XLPE',1146,1027,0.25,0.24],[800,'XLPE',1246,1119,0.25,0.24],
+      [1000,'XLPE',1345,1214,0.24,0.24]] }
+  },
+  al: {
+    mu: { method: 'Method E – on a perforated tray or in free air', rows: [
+      [16,'PVC',73,61,4.5,3.9],[25,'XLPE',108,97,2.9,2.5],[35,'XLPE',135,120,2.2,1.95],[50,'XLPE',164,146,1.65,1.45],
+      [70,'XLPE',211,187,1.15,0.97],[95,'XLPE',257,227,0.84,0.72],[120,'XLPE',null,263,null,0.58],[150,'XLPE',null,304,null,0.47],
+      [185,'XLPE',null,347,null,0.39],[240,'XLPE',null,409,null,0.31],[300,'XLPE',null,471,null,0.26]] },
+    ma: { method: 'Method D – in the ground (direct or in a duct)', rows: [
+      [16,'XLPE',71,59,4.5,3.9],[25,'XLPE',90,75,2.9,2.5],[35,'XLPE',108,90,2.2,1.95],[50,'XLPE',128,106,1.65,1.45],
+      [70,'XLPE',158,130,1.15,0.97],[95,'XLPE',186,154,0.84,0.72],[120,'XLPE',null,174,null,0.58],[150,'XLPE',null,197,null,0.47],
+      [185,'XLPE',null,220,null,0.39],[240,'XLPE',null,253,null,0.31],[300,'XLPE',null,286,null,0.26]] },
+    su: { method: 'Method F – on a tray, cables touching', rows: [
+      [50,'XLPE',184,165,1.68,1.48],[70,'XLPE',237,215,1.15,1.02],[95,'XLPE',289,264,0.94,0.78],[120,'XLPE',337,308,0.7,0.64],
+      [150,'XLPE',389,358,0.58,0.54],[185,'XLPE',447,413,0.49,0.47],[240,'XLPE',530,492,0.41,0.41],[300,'XLPE',613,571,0.36,0.37],
+      [380,'XLPE',679,628,0.33,0.34],[480,'XLPE',786,728,0.3,0.32],[600,'XLPE',903,836,0.28,0.31],[740,'XLPE',1025,951,0.27,0.3],
+      [960,'XLPE',1191,1108,0.26,0.3],[1200,'XLPE',1341,1249,0.25,0.29]] },
+    sa: { method: 'Method F – on a tray, cables touching (three phase in trefoil)', rows: [
+      [50,'XLPE',192,162,1.68,1.48],[70,'XLPE',244,207,1.15,1.02],[95,'XLPE',294,252,0.94,0.78],[120,'XLPE',340,292,0.7,0.64],
+      [150,'XLPE',390,337,0.58,0.54],[185,'XLPE',444,391,0.49,0.47],[240,'XLPE',521,465,0.41,0.41],[300,'XLPE',597,540,0.36,0.37],
+      [380,'XLPE',688,625,0.33,0.34],[480,'XLPE',786,714,0.3,0.32],[600,'XLPE',880,801,0.28,0.31],[740,'XLPE',988,897,0.27,0.3],
+      [960,'XLPE',1121,1014,0.26,0.3],[1200,'XLPE',1236,1118,0.25,0.29]] }
+  }
+};
+const BREAKERS = [6,10,16,20,25,32,40,63,100,125,160,200,250,400,630];
+const VOLTS = { 1: 230, 3: 400 };
+const MAX_RUNS = 4, PARALLEL_FROM = 50;
+
+/* ---------- Calculation ---------- */
+function sizesFor(cond, type, phase) {
+  const i = phase === 1 ? 0 : 1;
+  return DATA[cond][type].rows
+    .filter(r => r[2 + i] != null && r[4 + i] != null)
+    .map(r => ({ size: r[0], ins: r[1], amps: r[2 + i], mv: r[4 + i] }));
+}
+function vdOf(row, I, L, runs, phase) {
+  const volts = row.mv * I * L / 1000 / runs;
+  return { volts, pct: volts / VOLTS[phase] * 100 };
+}
+function calculate({ cond, type, phase, current: I, length: L, limit }) {
+  const rows = sizesFor(cond, type, phase);
+  const check = (row, runs) => {
+    const vd = vdOf(row, I, L, runs, phase);
+    return { ...row, runs, vd, ampsOk: row.amps * runs >= I, vdOk: vd.pct <= limit + 1e-9 };
+  };
+  const first = test => {
+    for (let runs = 1; runs <= MAX_RUNS; runs++)
+      for (const row of rows) {
+        if (runs > 1 && row.size < PARALLEL_FROM) continue;
+        const c = check(row, runs);
+        if (test(c)) return c;
+      }
+    return null;
+  };
+  const byCurrent = first(c => c.ampsOk);
+  const best = first(c => c.ampsOk && c.vdOk);
+  return { rows, byCurrent, best, table: rows.map(r => check(r, best ? best.runs : 1)) };
+}
+
+/* ---------- Page ---------- */
+const $ = id => document.getElementById(id);
+const val = name => document.querySelector(`input[name=${name}]:checked`).value;
+const fmt = (n, d = 1) => Number(n).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+const num = n => Number(n).toLocaleString('en-GB', { maximumFractionDigits: 3 });
+
+function sheath(cond, type, ins) {
+  const c = cond === 'cu' ? 'CU' : 'AL';
+  if (type === 'mu') return `${c}/${ins}/PVC`;
+  if (type === 'ma') return `${c}/${ins}/SWA/PVC`;
+  if (type === 'sa') return `${c}/${ins}/AWA/PVC`;
+  return ins === 'PVC' ? `${c}/PVC` : `${c}/${ins}/PVC`;
+}
+function cores(type, phase) {
+  if (type === 'su' || type === 'sa') return phase === 1 ? '2 × 1C' : '4 × 1C';
+  return phase === 1 ? '2C' : '4C';
+}
+function cableName(c, cond, type, phase) {
+  const runs = c.runs > 1 ? `${c.runs} runs × ` : '';
+  return `${runs}${cores(type, phase)} ${num(c.size)} mm² ${sheath(cond, type, c.ins)}`;
+}
+
+function update() {
+  const cond = val('cond'), type = val('cores') + val('armour'), phase = +val('phase'), limit = +val('limit');
+  const I = parseFloat($('current').value), L = parseFloat($('length').value) || 0;
+  $('methodHint').textContent = DATA[cond][type].method;
+  $('kwHint').textContent = phase === 1 ? 'I = P ÷ (230 V × PF)' : 'I = P ÷ (√3 × 400 V × PF)';
+
+  const res = $('result');
+  if (!(I > 0)) {
+    res.className = 'result';
+    res.innerHTML = '<div class="lbl">Recommended cable</div><div class="note">Enter the design current.</div>';
+    $('sizes').innerHTML = '';
+    return;
+  }
+  const r = calculate({ cond, type, phase, current: I, length: L, limit });
+  const b = r.best;
+
+  if (!b) {
+    const largest = r.rows[r.rows.length - 1];
+    res.className = 'result bad';
+    res.innerHTML = `<div class="lbl">Recommended cable</div>
+      <div class="big">No size fits</div>
+      <div class="note">${I} A over ${num(L)} m within ${limit} % is beyond ${MAX_RUNS} runs of the largest size
+      (${num(largest.size)} mm², ${largest.amps} A). Shorten the run, raise the limit or choose another cable type.</div>`;
+  } else {
+    const maxLen = limit / 100 * VOLTS[phase] * 1000 * b.runs / (b.mv * I);
+    const notes = [];
+    if (r.byCurrent && (r.byCurrent.size !== b.size || r.byCurrent.runs !== b.runs))
+      notes.push(`Current alone needs <b>${cableName(r.byCurrent, cond, type, phase)}</b>, but its voltage drop is
+        ${fmt(r.byCurrent.vd.pct, 2)} % (over ${limit} %), so the size is increased for voltage drop.`);
+    else
+      notes.push('The size is set by the current-carrying capacity; the voltage drop is within the limit.');
+    if (b.runs > 1)
+      notes.push(`Parallel runs: ${b.runs} equal cables share ${I} A (${fmt(I / b.runs, 1)} A each). Apply a grouping factor for cables run together.`);
+    res.className = 'result ok';
+    res.innerHTML = `<div class="lbl">Recommended cable</div>
+      <div class="big">${b.runs > 1 ? b.runs + ' × ' : ''}${num(b.size)} mm²</div>
+      <div class="desc">${cableName(b, cond, type, phase)}</div>
+      <div class="stats">
+        <div class="stat"><div class="k">Current capacity</div><div class="v good">${num(b.amps * b.runs)} A <small>≥ ${num(I)} A</small></div></div>
+        <div class="stat"><div class="k">Voltage drop</div><div class="v good">${fmt(b.vd.volts, 2)} V <small>${fmt(b.vd.pct, 2)} %</small></div></div>
+        <div class="stat"><div class="k">mV/A/m</div><div class="v">${num(b.mv)}</div></div>
+        <div class="stat"><div class="k">Max length at ${limit} %</div><div class="v">${fmt(maxLen, 0)} m</div></div>
+      </div>
+      <div class="note">${notes.map(n => `<div>${n}</div>`).join('')}</div>`;
+  }
+
+  const runs = b ? b.runs : 1;
+  $('tableTitle').textContent = `Sizes – ${cond === 'cu' ? 'copper' : 'aluminium'}, ${phase === 1 ? 'single' : 'three'} phase`
+    + (runs > 1 ? `, ${runs} runs` : '');
+  let html = `<thead><tr><th>Size</th><th>Insulation</th><th>Capacity</th><th>mV/A/m</th><th>VD at ${num(L)} m</th><th>VD %</th></tr></thead><tbody>`;
+  for (const t of r.table) {
+    const skip = runs > 1 && t.size < PARALLEL_FROM;
+    const cls = b && t.size === b.size ? 'pick' : (skip ? 'dim' : '');
+    html += `<tr class="${cls}"><td>${num(t.size)} mm²</td><td>${t.ins}</td>
+      <td class="${t.ampsOk ? 'y' : 'x'}">${num(t.amps * runs)} A</td><td>${num(t.mv)}</td>
+      <td>${fmt(t.vd.volts, 2)} V</td><td class="${t.vdOk ? 'y' : 'x'}">${fmt(t.vd.pct, 2)} %</td></tr>`;
+  }
+  $('sizes').innerHTML = html + '</tbody>';
+}
+
+function fromLoad() {
+  const kw = parseFloat($('kw').value), pf = parseFloat($('pf').value) || 0.8;
+  if (!(kw > 0)) return;
+  const phase = +val('phase');
+  const I = phase === 1 ? kw * 1000 / (230 * pf) : kw * 1000 / (Math.sqrt(3) * 400 * pf);
+  $('current').value = Math.round(I * 100) / 100;
+  update();
+}
+
+$('breakers').innerHTML = BREAKERS.map(a => `<button type="button" data-a="${a}">${a} A</button>`).join('');
+$('breakers').addEventListener('click', e => {
+  const a = e.target.dataset && e.target.dataset.a;
+  if (a) { $('current').value = a; $('kw').value = ''; update(); }
+});
+document.querySelectorAll('input[type=radio]').forEach(el => el.addEventListener('change', () => {
+  if (el.name === 'phase' && $('kw').value) fromLoad(); else update();
+}));
+['current', 'length'].forEach(id => $(id).addEventListener('input', update));
+['kw', 'pf'].forEach(id => $(id).addEventListener('input', fromLoad));
+update();
+</script>
+</body>
+</html>
